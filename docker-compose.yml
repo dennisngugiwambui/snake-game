@@ -1,0 +1,24 @@
+# MongoDB for this machine: password protected, reachable only from localhost.
+# A one-member replica set, because MongoDB needs one for the transactions that protect balances.
+services:
+  mongo:
+    image: mongo:8
+    container_name: snake-stake-mongo
+    restart: unless-stopped
+    ports: ["127.0.0.1:27017:27017"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?run npm run db:env first}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?run npm run db:env first}
+    entrypoint:
+      - bash
+      - -c
+      - |
+        [ -f /data/configdb/key ] || openssl rand -base64 756 > /data/configdb/key
+        chmod 400 /data/configdb/key && chown mongodb:mongodb /data/configdb/key
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /data/configdb/key --bind_ip_all
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+volumes:
+  mongo-data:
+  mongo-config:

@@ -6,10 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test lib/fair.test.mjs"
+    "test": "node --test lib/*.test.mjs",
+    "db:env": "node db/env.mjs",
+    "db:up": "docker compose --env-file .env.local up -d",
+    "db:setup": "node db/setup.mjs",
+    "db:import": "node db/import-sqlite.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.96.0",
+    "mongodb": "^8.0.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -4,4 +4,5 @@ data
 .env*
 !.env.example
 test-accounts.txt
+*.archive
 next-env.d.ts
