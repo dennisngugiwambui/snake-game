@@ -73,10 +73,11 @@ export function Withdraw({ data, refresh, onClose }) {
   const s = data.settings;
   const [amount, setAmount] = useState(s.minWithdraw), [confirm, setConfirm] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState(false);
   const pending = data.transactions.some((t) => t.type === 'withdrawal' && t.status === 'pending');
-  const cents = (amount || 0) * 100, fee = feeOn(cents, s.withdrawFee), all = Math.min(s.maxWithdraw, Math.floor(data.user.balance / 100));
+  const cents = (amount || 0) * 100, fee = feeOn(cents, s.withdrawFee), free = data.user.balance - data.user.locked, all = Math.min(s.maxWithdraw, Math.floor(free / 100));
   const problem = amount < s.minWithdraw ? `The minimum withdrawal is ${kshShort(s.minWithdraw * 100)}.`
     : amount > s.maxWithdraw ? `The maximum withdrawal is ${kshShort(s.maxWithdraw * 100)}.`
-    : cents > data.user.balance ? 'That is more than your balance.' : '';
+    : cents > data.user.balance ? 'That is more than your balance.'
+    : cents > free ? `${ksh(data.user.locked)} is referral bonus. Stake it before withdrawing.` : '';
   const send = async () => {
     setBusy(true); setError('');
     try { refresh(await api('withdraw', { amount })); setDone(true); } catch (x) { setError(x.message); setConfirm(false); }
@@ -93,7 +94,7 @@ export function Withdraw({ data, refresh, onClose }) {
     <Modal title="Withdraw" onClose={onClose}>
       {done ? <div className="state"><div className="state-icon ok"><CheckCircle2 size={36} /></div><h3>Request sent</h3><p>{ksh(cents - fee)} to {data.user.phone}, pending approval.</p><button className="btn primary lg" onClick={onClose}>Done</button></div>
         : pending ? <div className="state"><h3>One request at a time</h3><p>You have a withdrawal in progress. You can request another once it is complete.</p></div>
-        : all < s.minWithdraw ? <div className="state"><h3>Not enough to withdraw yet</h3><p>Your balance is {ksh(data.user.balance)}. You can withdraw from {kshShort(s.minWithdraw * 100)}.</p><button className="btn lg" onClick={onClose}>Close</button></div>
+        : all < s.minWithdraw ? <div className="state"><h3>Not enough to withdraw yet</h3><p>You can withdraw {ksh(free)} of {ksh(data.user.balance)}. You can withdraw from {kshShort(s.minWithdraw * 100)}.</p><button className="btn lg" onClick={onClose}>Close</button></div>
         : confirm ? (
           <div className="stack">
             {breakdown}
@@ -105,7 +106,7 @@ export function Withdraw({ data, refresh, onClose }) {
           <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); if (!problem) setConfirm(true); }}>
             <label>Amount (KSh)<input className="big-input" type="number" inputMode="numeric" value={amount || ''} onChange={(e) => setAmount(Math.floor(Number(e.target.value)))} /></label>
             <div className="chips"><button type="button" aria-pressed={amount === s.minWithdraw} onClick={() => setAmount(s.minWithdraw)}>Minimum {s.minWithdraw.toLocaleString()}</button><button type="button" aria-pressed={amount === all} onClick={() => setAmount(all)}>All {all.toLocaleString()}</button></div>
-            <p className="muted">Available {ksh(data.user.balance)}</p>
+            <p className="muted">Available {ksh(free)}{data.user.locked > 0 && ` · ${ksh(data.user.locked)} referral bonus to stake first`}</p>
             {problem ? <p className="inline-error" role="alert">{problem}</p> : breakdown}
             {error && <p className="inline-error" role="alert">{error}</p>}
             <button className="btn primary lg" disabled={!!problem}>Review</button>

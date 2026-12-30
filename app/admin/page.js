@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { LayoutDashboard, Users, Banknote, Gift, Smartphone, SlidersHorizontal, Building2, Gamepad2, LogOut, Menu, Bell, X, Search, ScrollText } from 'lucide-react';
+import { LayoutDashboard, Users, Banknote, Gift, Smartphone, SlidersHorizontal, Building2, LogOut, Menu, Bell, X, Search, ScrollText, Trophy, ShieldCheck, Megaphone } from 'lucide-react';
 import { api } from '../api';
 import Brand from '../Brand';
 import { Empty, Spinner } from '../ui';
@@ -8,17 +8,20 @@ import { useSave, PayoutModal } from './parts';
 import Overview from './Overview';
 import Players from './Players';
 import Payments from './Payments';
-import { GameRules, DemoAccess, General } from './Settings';
+import { GameRules, General } from './Settings';
+import Rewards from './Rewards';
+import Tournaments from './Tournaments';
 import Methods from './Methods';
-import SignIn from './SignIn';
 import ActivityLog from './ActivityLog';
+import Security from './Security';
+import Promotions from './Promotions';
 import './admin.css';
 
 const PAGES = {
   overview: ['Overview', LayoutDashboard, Overview], players: ['Players', Users, Players], payments: ['Payments', Banknote, Payments],
-  demo: ['Demo access', Gift, DemoAccess], activity: ['Activity log', ScrollText, ActivityLog], methods: ['Payment methods', Smartphone, Methods], rules: ['Stakes and odds', SlidersHorizontal, GameRules], general: ['Business', Building2, General],
+  rewards: ['Rewards', Gift, Rewards], promotions: ['Promotions', Megaphone, Promotions], tournaments: ['Tournaments', Trophy, Tournaments], activity: ['Activity log', ScrollText, ActivityLog], methods: ['Payment methods', Smartphone, Methods], rules: ['Stakes and odds', SlidersHorizontal, GameRules], general: ['Business', Building2, General], security: ['Security', ShieldCheck, Security],
 };
-const GROUPS = [['Manage', ['overview', 'players', 'payments']], ['Configure', ['methods', 'rules', 'demo', 'general', 'activity']]];
+const GROUPS = [['Manage', ['overview', 'players', 'tournaments', 'rewards', 'promotions', 'payments']], ['Configure', ['methods', 'rules', 'general', 'security', 'activity']]];
 const MODE = { off: ['warn', 'No payment method'], sandbox: ['warn', 'Sandbox payments'], unavailable: ['bad', 'Deposits off'], live: ['ok', 'Live payments'] };
 
 export default function Admin() {
@@ -32,7 +35,7 @@ export default function Admin() {
     return () => { clearInterval(t); removeEventListener('hashchange', read); };
   }, [load]);
   const go = (p) => { location.hash = p; };
-  const signOut = useCallback(async () => { await api('admin-logout', {}).catch(() => {}); setD(null); setError('denied'); }, []);
+  const signOut = useCallback(async () => { await api('admin-logout', {}).catch(() => {}); location.replace('/'); }, []);
   // Leave the dashboard after 30 minutes without a touch, so an unattended screen does not stay open.
   const signedIn = !!d;
   useEffect(() => {
@@ -44,7 +47,9 @@ export default function Admin() {
     return () => { clearTimeout(timer); events.forEach((e) => removeEventListener(e, reset, true)); };
   }, [signedIn, signOut]);
 
-  if (error === 'denied') return <SignIn done={load} />;
+  // There is one sign-in page, and it is not this one.
+  useEffect(() => { if (error === 'denied') location.replace('/'); }, [error]);
+  if (error === 'denied') return <main className="boot" aria-busy="true"><Spinner size={34} /></main>;
   if (!d) return error ? <main className="boot"><Empty title="Could not load the dashboard">{error}<br /><button className="btn" onClick={load}>Try again</button></Empty></main>
     : <main className="boot" aria-busy="true"><Spinner size={34} /></main>;
   const [title, , Page] = PAGES[page];
@@ -64,7 +69,6 @@ export default function Admin() {
           ))}
         </nav>
         <div className="side-foot">
-          <a href="/"><Gamepad2 size={18} /> Open the game</a>
           <button onClick={signOut}><LogOut size={18} /> Sign out</button>
         </div>
       </aside>
@@ -75,11 +79,11 @@ export default function Admin() {
           <form className="quickfind" role="search" onSubmit={(e) => { e.preventDefault(); setSearch(new FormData(e.target).get('q')); go('players'); }}>
             <Search size={15} /><input name="q" placeholder="Find a player" aria-label="Find a player" />
           </form>
-          <span className={`status ${MODE[d.paymentMode][0]}`}><i />{MODE[d.paymentMode][1]}</span>
+          <span className={`status ${(d.paymentMode === 'off' && d.methods.length ? ['warn', 'Payments switched off'] : MODE[d.paymentMode])[0]}`}><i />{(d.paymentMode === 'off' && d.methods.length ? ['warn', 'Payments switched off'] : MODE[d.paymentMode])[1]}</span>
           <button className="icon-btn bell" aria-label={`${waiting} withdrawals waiting`} onClick={() => go('payments')}><Bell size={18} />{waiting > 0 && <em>{waiting}</em>}</button>
           <span className="avatar" title="Owner">A</span>
         </header>
-        <main><Page key={page === 'players' ? `players-${search}` : page} d={d} save={save} go={go} pay={setPayout} search={search} /></main>
+        <main>{!d.me?.twoFactor && page !== 'security' && <p className="note"><ShieldCheck size={16} /><span>Protect this dashboard with Google Authenticator. <a className="textlink" href="#security">Set it up</a></span></p>}<Page key={page === 'players' ? `players-${search}` : page} d={d} save={save} go={go} pay={setPayout} search={search} reload={load} /></main>
       </div>
       {payout && <PayoutModal request={payout} save={save} onClose={() => setPayout(null)} />}
     </div>

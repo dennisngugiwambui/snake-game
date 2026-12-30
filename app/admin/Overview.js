@@ -18,14 +18,14 @@ export default function Overview({ d, go, pay }) {
   const players = d.users.filter((u) => !u.admin);
   const pending = d.withdrawals.filter((w) => w.status === 'pending');
   const { staked, paid, rounds } = d.stats;
-  const onDemo = players.filter(demoLive).length;
+  const rewarded = players.filter((u) => demoLive(u) || u.free).length;
   const today = d.series.at(-1);
   const heroes = [
     ['Deposits', ksh(sum('deposited')), `${kshShort(today.deposits)} today`, ArrowDownLeft, 'blue', d.series.map((x) => x.deposits), '#3987e5'],
     ['House profit', ksh(staked - paid), staked ? `${(((staked - paid) / staked) * 100).toFixed(1)}% margin` : 'No real stakes yet', TrendingUp, 'green', d.series.map((x) => x.staked - x.paid), '#199e70'],
     ['Stakes', ksh(staked), `${rounds} real ${rounds === 1 ? 'round' : 'rounds'}`, Coins, 'orange', d.series.map((x) => x.staked), '#d95926'],
   ];
-  const facts = [['Pending withdrawals', ksh(sum('pending')), Clock], ['Owed to players', ksh(sum('balance')), Wallet], ['Paid to players', ksh(paid), ArrowUpRight], ['Fees earned', ksh(d.stats.fees), Coins], ['Players', players.length, Users], ['On demo', `${onDemo} of ${players.length}`, Gift]];
+  const facts = [['Pending withdrawals', ksh(sum('pending')), Clock], ['Owed to players', ksh(sum('balance')), Wallet], ['Paid to players', ksh(paid), ArrowUpRight], ['Fees earned', ksh(d.stats.fees), Coins], ['Players', players.length, Users], ['With a reward', `${rewarded} of ${players.length}`, Gift]];
   const activity = [
     ...d.deposits.map((x) => ({ key: `d${x.id}`, at: x.created, name: x.name, text: `deposited ${ksh(x.amount)}`, status: x.status })),
     ...d.withdrawals.map((x) => ({ key: `w${x.id}`, at: x.created, name: x.name, text: `asked to withdraw ${ksh(x.amount)}`, status: x.status })),
@@ -35,8 +35,8 @@ export default function Overview({ d, go, pay }) {
     <>
       {d.paymentMode === 'live' ? <div className="callout ok"><CheckCircle2 size={20} /><div><b>Taking live payments</b><p>Deposit prompts charge real money.</p></div></div>
         : <div className={`callout ${d.paymentMode === 'unavailable' ? 'bad' : 'warn'}`}><AlertCircle size={20} />
-          <div><b>{{ off: 'No payment method yet', sandbox: 'Payments are in sandbox mode', unavailable: 'Deposits are switched off' }[d.paymentMode]}</b>
-            <p>{{ off: 'Players cannot deposit. Add your live till or paybill so M-Pesa prompts can be sent.', sandbox: 'Only admins can send sandbox prompts. Players cannot deposit until a live method is on.', unavailable: 'No payment method is switched on, so nobody can deposit.' }[d.paymentMode]}</p></div>
+          <div><b>{{ off: d.methods.length ? 'Payments are switched off' : 'No payment method yet', sandbox: 'Payments are in sandbox mode', unavailable: 'Deposits are switched off' }[d.paymentMode]}</b>
+            <p>{{ off: d.methods.length ? 'Your payment method is saved but off, so no M-Pesa prompts are sent.' : 'Players cannot deposit. Add your live till or paybill so M-Pesa prompts can be sent.', sandbox: 'Only admins can send sandbox prompts. Players cannot deposit until a live method is on.', unavailable: 'No payment method is switched on, so nobody can deposit.' }[d.paymentMode]}</p></div>
           <button className="btn sm" onClick={() => go('methods')}>Payment methods</button></div>}
       <div className="heroes">{heroes.map(([label, value, sub, Icon, tone, values, color]) => (
         <div key={label} className="kpi"><div className="kpi-head"><span className={`kpi-icon ${tone}`}><Icon size={17} /></span><small>{label}</small></div><strong>{value}</strong><span className="muted">{sub}</span><Spark values={values} color={color} /></div>))}</div>

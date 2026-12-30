@@ -73,7 +73,7 @@ export default function PlayerDrawer({ u, house, save, grant, onClose }) {
       <Person name={u.name} phone={u.phone}>{!!u.blocked && <Tag status="suspended" />}{!!u.admin && <Tag status="admin" />}</Person>
       <div className="seg" role="group" aria-label="Section">{[['overview', 'Overview'], ['manage', 'Manage'], ['history', 'History']].map(([k, l]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === 'overview' && <>
-        <div className="mini-stats"><div><small>Real balance</small><strong>{ksh(u.balance)}</strong></div><div><small>Demo</small><strong className="gold">{demoLive(u) ? kshShort(u.practice) : 'Ended'}</strong>{demoLive(u) && <span>until {day(u.demoUntil)}</span>}</div></div>
+        <div className="mini-stats"><div><small>Real balance</small><strong>{ksh(u.balance)}</strong></div><div><small>Demo</small><strong className="gold">{demoLive(u) ? kshShort(u.practice) : 'None'}</strong>{demoLive(u) && <span>until {day(u.demoUntil)}</span>}</div></div>
         <div className="summary">
           <div><span>Deposited</span><b>{ksh(u.deposited)}</b></div><div><span>Staked</span><b>{ksh(u.staked)}</b></div><div><span>Won</span><b>{ksh(u.won)}</b></div><div><span>Withdrawn</span><b>{ksh(u.withdrawn)}</b></div>
           <div><span>Free stake</span><b>{u.free ? `${u.free.rounds} × ${kshShort(u.free.stake)} until ${day(u.free.until)}` : 'None'}</b></div>

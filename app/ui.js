@@ -28,13 +28,13 @@ export function ToastProvider({ children }) {
 }
 
 /** Native dialog: focus is trapped and returned for us. A bottom sheet on phones. */
-export function Modal({ title, onClose, children, side }) {
+export function Modal({ title, subtitle, icon, onClose, children, side, wide, className = '' }) {
   const ref = useRef(null);
   useEffect(() => { const d = ref.current; if (!d.open) d.showModal(); return () => d.close(); }, []);
   return (
-    <dialog ref={ref} className={side ? 'drawer' : 'modal'} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
+    <dialog ref={ref} className={side ? 'drawer' : `modal ${wide ? 'wide' : ''} ${className}`} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="sheet">
-        <header className="sheet-head"><h2>{title}</h2><button className="icon-btn" aria-label="Close" onClick={onClose}><X size={18} /></button></header>
+        <header className="sheet-head">{icon && <span className="head-icon">{icon}</span>}<div className="grow"><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div><button className="icon-btn" aria-label="Close" onClick={onClose}><X size={18} /></button></header>
         {children}
       </div>
     </dialog>

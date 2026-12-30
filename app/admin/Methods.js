@@ -40,14 +40,15 @@ function Editor({ method, wentLive, save, onClose }) {
     if (failed) setError(failed); else onClose();
   };
   return (
-    <Modal side title={method ? `Edit ${m.label}` : 'Add payment method'} onClose={onClose}>
+    <Modal wide title={method ? `Edit ${m.label}` : 'Add payment method'} subtitle="How players pay into their wallet by M-Pesa." onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         <div className="options three" role="radiogroup" aria-label="Provider">
           {Object.entries(KINDS).map(([k, [name, sub, Icon]]) => <button type="button" role="radio" aria-checked={provider === k} key={k} onClick={() => setProvider(k)}><Icon size={18} /><b>{name}</b><small>{sub}</small></button>)}
         </div>
+        <div className="grid2">
         <label>Name players see<input name="label" defaultValue={m.label ?? ''} placeholder="e.g. M-Pesa till" minLength={2} maxLength={30} required /></label>
-        <div className="seg" role="group" aria-label="Mode">{[['sandbox', 'Sandbox'], ['live', 'Live money']].map(([k, l]) => <button type="button" key={k} aria-pressed={env === k} onClick={() => setEnv(k)}>{l}</button>)}</div>
-        {field('appUrl', 'Public address of this site', 'https and reachable from the internet, so payment results can arrive', 'url')}
+        <fieldset><legend>Mode</legend><div className="seg">{[['sandbox', 'Sandbox'], ['live', 'Live money']].map(([k, l]) => <button type="button" key={k} aria-pressed={env === k} onClick={() => setEnv(k)}>{l}</button>)}</div></fieldset>
+        <div className="span2">{field('appUrl', 'Public address of this site', 'https and reachable from the internet, so payment results can arrive', 'url')}</div>
         {secret('consumerKey')}{secret('consumerSecret')}
         {kcb && <>
           {field('account', 'KCB till or account number', 'Start of each invoice number. Confirm with KCB that it credits your till')}
@@ -58,10 +59,11 @@ function Editor({ method, wentLive, save, onClose }) {
         {provider === 'till' && <>{field('shortcode', 'Store number (head office)')}{field('till', 'Till number')}</>}
         {kcb && shared === 'no' && field('shortcode', 'Your short code')}
         {(!kcb || shared === 'no') && secret('passkey')}
+        </div>
         <label className="switch"><input type="checkbox" role="switch" checked={on} onChange={(e) => setOn(e.target.checked)} /><span>Offer this to players</span></label>
-        {on && env === 'live' && !wentLive && <label className="check danger-check"><input type="checkbox" name="reset" /> Going live clears all test money: real balances go to zero, test withdrawals are cancelled and sandbox methods are switched off. This cannot be undone.</label>}
+        {on && env === 'live' && !wentLive && <label className="check danger-check"><input type="checkbox" name="reset" required /> Going live clears all test money: real balances go to zero, test withdrawals are cancelled and sandbox methods are switched off. This cannot be undone.</label>}
         {error && <p className="inline-error" role="alert">{error}</p>}
-        <Button busy={busy} className="btn primary lg">Save payment method</Button>
+        <div className="sheet-foot"><button type="button" className="btn" onClick={onClose}>Cancel</button><Button busy={busy} className="btn primary">Save payment method</Button></div>
       </form>
     </Modal>
   );
@@ -85,7 +87,8 @@ export default function Methods({ d, save }) {
         {d.methods.map((m) => { const [kind, , Icon] = KINDS[m.provider]; const number = m.provider === 'till' ? m.till : m.provider === 'paybill' ? m.shortcode : m.account; return (
           <article key={m.id} className={`card method ${m.isDefault ? 'is-default' : ''}`}>
             <div className="method-head"><span className="method-icon"><Icon size={20} /></span><div className="grow"><h2>{m.label}</h2><p className="muted">{kind} · {number || 'no number yet'}</p></div>
-              <label className="switch"><input type="checkbox" role="switch" aria-label={`Offer ${m.label}`} checked={m.enabled} onChange={(e) => save('admin/method', { id: m.id, enabled: e.target.checked }, `${m.label} ${e.target.checked ? 'switched on' : 'switched off'}`)} /><span /></label></div>
+              <label className="switch"><input type="checkbox" role="switch" aria-label={`Offer ${m.label}`} checked={m.enabled} onChange={(e) => (e.target.checked && m.env === 'live' && !d.wentLive ? setEditing({ ...m, enabled: true }) // going live needs the confirmation in the dialog
+                : save('admin/method', { id: m.id, enabled: e.target.checked }, `${m.label} ${e.target.checked ? 'switched on' : 'switched off'}`))} /><span /></label></div>
             <div className="method-tags">{m.isDefault && <span className="tag paid"><Star size={11} /> Default</span>}<span className={`tag ${m.env === 'live' ? 'active' : 'pending'}`}>{m.env}</span><span className={`tag ${m.enabled ? 'demo' : ''}`}>{m.enabled ? 'On' : 'Off'}</span></div>
             {m.missing.length ? <p className="method-state warn"><AlertCircle size={15} /> Add: {needed(m.missing)}</p> : <p className="method-state ok"><CheckCircle2 size={15} /> Details complete</p>}
             <div className="method-actions">

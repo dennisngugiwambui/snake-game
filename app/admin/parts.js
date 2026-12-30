@@ -70,7 +70,7 @@ export function PayoutModal({ request, save, onClose }) {
         <div className="chips">{QUICK[action].map((t) => <button type="button" key={t} aria-pressed={note === t} onClick={() => setNote(t)}>{t}</button>)}</div>
         {action === 'paid' && <label className="check"><input type="checkbox" checked={sent} onChange={(e) => setSent(e.target.checked)} required /> I have sent {ksh(net)} from M-Pesa. This cannot be undone.</label>}
         {error && <p className="inline-error" role="alert">{error}</p>}
-        <div className="row"><button type="button" className="btn lg" onClick={onClose}>Cancel</button><Button busy={busy} className={`btn lg ${action === 'rejected' ? 'danger' : 'primary'}`}>{c.button}</Button></div>
+        <div className="sheet-foot"><button type="button" className="btn" onClick={onClose}>Cancel</button><Button busy={busy} className={`btn ${action === 'rejected' ? 'danger' : 'primary'}`}>{c.button}</Button></div>
       </form>
     </Modal>
   );

@@ -7,25 +7,25 @@ import { ksh, kshShort, day } from '../api';
 import { Button, Modal, Tag, useToast } from '../ui';
 import { Table, SearchBox, match, Person } from './parts';
 
-const FILTERS = { all: ['All players', () => true], demo: ['On demo', demoLive], ended: ['Demo ended', (u) => !demoLive(u)], paying: ['Have deposited', (u) => u.deposited > 0],
+const FILTERS = { all: ['All players', () => true], reward: ['With a reward', (u) => demoLive(u) || !!u.free], none: ['No reward', (u) => !demoLive(u) && !u.free], paying: ['Have deposited', (u) => u.deposited > 0],
   pending: ['Awaiting withdrawal', (u) => u.pending > 0], suspended: ['Suspended', (u) => u.blocked] };
 const SORTS = { newest: ['Newest first', (u) => u.id], deposited: ['Most deposited', (u) => u.deposited], staked: ['Most staked', (u) => u.staked], balance: ['Highest balance', (u) => u.balance] };
 const isoDay = (offset) => new Date(Date.now() + offset * 864e5 + 3 * 3600e3).toISOString().slice(0, 10);
 
 export function DemoState({ u }) {
   const free = u.free && <small>{u.free.rounds} free × {kshShort(u.free.stake)}</small>;
-  return demoLive(u) ? <span><b className="gold">{kshShort(u.practice)}</b><small>until {day(u.demoUntil)}</small>{free}</span> : <span className="muted">{u.invested ? 'Real money' : 'No demo'}{free}</span>;
+  return demoLive(u) ? <span><b className="gold">{kshShort(u.practice)}</b><small>until {day(u.demoUntil)}</small>{free}</span> : <span className="muted">{free || 'None'}</span>;
 }
 
-/** Give demo money or free stakes until a date, to the players picked, or demo money to everyone. */
-export function GrantModal({ players, defaults, save, onClose }) {
-  const [kind, setKind] = useState('demo'), [amount, setAmount] = useState(defaults.demoAmount || 50), [until, setUntil] = useState(isoDay(defaults.demoDays || 7));
+/** Give demo money or free stakes until a date, to the players picked. */
+export function GrantModal({ players, save, onClose }) {
+  const [kind, setKind] = useState('demo'), [amount, setAmount] = useState(50), [until, setUntil] = useState(isoDay(7));
   const [stake, setStake] = useState(20), [rounds, setRounds] = useState(3), [busy, setBusy] = useState(false);
   const free = kind === 'free';
-  const who = !players ? 'every player' : players.length === 1 ? players[0].name : `${players.length} players`;
+  const who = players.length === 1 ? players[0].name : `${players.length} players`;
   const send = async (body, done) => {
     setBusy(true);
-    const failed = await save(free ? 'admin/free' : 'admin/demo', players ? { ids: players.map((p) => p.id), ...body } : { all: true, ...body }, done);
+    const failed = await save(free ? 'admin/free' : 'admin/demo', { ids: players.map((p) => p.id), ...body }, done);
     setBusy(false); if (!failed) onClose();
   };
   const submit = (e) => {
@@ -35,9 +35,9 @@ export function GrantModal({ players, defaults, save, onClose }) {
   };
   const chips = (values, value, set) => <div className="chips">{values.map((v) => <button type="button" key={v} aria-pressed={value === v} onClick={() => set(v)}>{v.toLocaleString()}</button>)}</div>;
   return (
-    <Modal title={players ? `Give ${who} a reward` : 'Demo access for everyone'} onClose={onClose}>
+    <Modal title={`Give ${who} a reward`} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
-        {players && <div className="seg" role="group" aria-label="What to give">{[['demo', 'Demo money'], ['free', 'Free stake']].map(([k, l]) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>}
+        <div className="seg" role="group" aria-label="What to give">{[['demo', 'Demo money'], ['free', 'Free stake']].map(([k, l]) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
         {free ? <>
           <label>Stake per free round (KSh)<input type="number" min="10" max="10000" value={stake} onChange={(e) => setStake(Number(e.target.value))} required /></label>
           {chips([10, 20, 50, 100], stake, setStake)}
@@ -50,10 +50,11 @@ export function GrantModal({ players, defaults, save, onClose }) {
         <label>Last day<input type="date" min={isoDay(0)} value={until} onChange={(e) => setUntil(e.target.value)} required /></label>
         <div className="chips">{[[1, 'Tomorrow'], [3, '3 days'], [7, '1 week'], [30, '30 days']].map(([n, l]) => <button type="button" key={n} aria-pressed={until === isoDay(n)} onClick={() => setUntil(isoDay(n))}>{l}</button>)}</div>
         <p className="note">{free ? `The player pays nothing. Winnings above the stake are real money they can withdraw, so this costs you when they win. It replaces any free rounds they have.`
-          : players ? 'This replaces their demo balance, including for players who already use real money. Demo money cannot be withdrawn.'
-          : 'This replaces the demo balance of every player who has not used real money yet. Others are not changed.'}</p>
-        <Button busy={busy} className="btn primary lg"><Gift size={18} /> {free ? 'Give free stake' : 'Give demo'}</Button>
-        <button type="button" className="btn ghost" onClick={() => send(free ? { rounds: 0 } : { amount: 0 }, `${free ? 'Free stake' : 'Demo'} removed for ${who}`)}>{free ? 'Remove free rounds' : 'End demo now'}</button>
+          : 'This replaces their demo balance. Demo money cannot be withdrawn.'}</p>
+        <div className="sheet-foot">
+          <button type="button" className="btn ghost" onClick={() => send(free ? { rounds: 0 } : { amount: 0 }, `${free ? 'Free stake' : 'Demo'} removed for ${who}`)}>{free ? 'Remove free rounds' : 'End demo now'}</button>
+          <Button busy={busy} className="btn primary"><Gift size={16} /> {free ? 'Give free stake' : 'Give demo'}</Button>
+        </div>
       </form>
     </Modal>
   );
@@ -70,7 +71,7 @@ function AddPlayer({ save, onClose }) {
     setBusy(false);
   };
   return (
-    <Modal title="Add player" onClose={onClose}>
+    <Modal title="Add player" subtitle="A PIN is made for them and shown once." onClose={onClose}>
       {made ? (
         <div className="stack">
           <p className="muted">Give {made.name} this PIN privately. It is not shown again. They sign in with {made.phone}.</p>
@@ -83,7 +84,7 @@ function AddPlayer({ save, onClose }) {
           <label>M-Pesa number<input name="phone" inputMode="tel" placeholder="07XX XXX XXX" required /></label>
           <label className="check"><input type="checkbox" name="adult" required /> This person is 18 or older and asked for an account</label>
           {error && <p className="inline-error" role="alert">{error}</p>}
-          <Button busy={busy} className="btn primary lg"><UserPlus size={18} /> Create account</Button>
+          <div className="sheet-foot"><button type="button" className="btn" onClick={onClose}>Cancel</button><Button busy={busy} className="btn primary"><UserPlus size={16} /> Create account</Button></div>
         </form>
       )}
     </Modal>
@@ -100,7 +101,7 @@ function download(rows) {
 }
 
 export default function Players({ d, save, search }) {
-  const [q, setQ] = useState(search), [filter, setFilter] = useState('all'), [sort, setSort] = useState('newest'), [open, setOpen] = useState(null), [grant, setGrant] = useState(undefined), [adding, setAdding] = useState(false), [marked, setMarked] = useState(() => new Set());
+  const [q, setQ] = useState(search), [filter, setFilter] = useState('all'), [sort, setSort] = useState('newest'), [open, setOpen] = useState(null), [grant, setGrant] = useState(null), [adding, setAdding] = useState(false), [marked, setMarked] = useState(() => new Set());
   const rows = d.users.filter((u) => FILTERS[filter][1](u) && match(q, u)).sort((a, b) => SORTS[sort][1](b) - SORTS[sort][1](a));
   const found = d.users.filter((u) => match(q, u));
   const narrowed = q.trim() !== '' || filter !== 'all';
@@ -112,7 +113,6 @@ export default function Players({ d, save, search }) {
         <Filter label="Show" icon={ListFilter} value={filter} onChange={setFilter} options={Object.entries(FILTERS).map(([k, [l, test]]) => [k, l, found.filter(test).length])} />
         <Filter label="Sort" icon={ArrowUpDown} value={sort} onChange={setSort} options={Object.entries(SORTS).map(([k, [l]]) => [k, l])} />
         <button className="btn" onClick={() => download(rows)}><Download size={16} /> Export</button>
-        <button className="btn" onClick={() => setGrant(null)}><Gift size={16} /> Demo for all</button>
         <button className="btn primary" onClick={() => setAdding(true)}><UserPlus size={16} /> Add player</button>
       </div>
       <Results active={narrowed} onClear={() => { setQ(''); setFilter('all'); }}>{rows.length} of {d.users.length} account{d.users.length === 1 ? '' : 's'}</Results>
@@ -123,17 +123,17 @@ export default function Players({ d, save, search }) {
           <button className="btn sm" onClick={() => setMarked(new Set())}>Clear</button>
         </div>
       )}
-      <Table key={`${filter}-${sort}-${q}`} rows={rows} empty="No players match" onRow={setOpen} select={{ ids: rows.map((u) => u.id), picked: marked, set: setMarked }} columns={[
+      <Table key={`${filter}-${sort}-${q}`} rows={rows} empty="No players match" onRow={setOpen} select={{ ids: rows.filter((u) => !u.admin).map((u) => u.id), picked: marked, set: setMarked }} columns={[
         { head: 'Player', cell: (u) => <Person name={u.name} phone={u.phone}>{!!u.admin && <Tag status="admin" />}{!!u.blocked && <Tag status="suspended" />}{u.pending > 0 && <Tag status="pending" />}</Person> },
-        { head: 'Demo', cell: (u) => <DemoState u={u} /> },
+        { head: 'Reward', cell: (u) => <DemoState u={u} /> },
         { head: 'Deposited', num: true, cell: (u) => ksh(u.deposited) },
         { head: 'Staked', num: true, cell: (u) => ksh(u.staked) },
         { head: 'Won', num: true, cell: (u) => ksh(u.won) },
         { head: 'Balance', num: true, cell: (u) => <b>{ksh(u.balance)}</b> },
       ]} />
-      {current && grant === undefined && <PlayerDrawer u={current} house={d.settings} save={save} grant={(u) => setGrant([u])} onClose={() => setOpen(null)} />}
+      {current && !grant && <PlayerDrawer u={current} house={d.settings} save={save} grant={(u) => setGrant([u])} onClose={() => setOpen(null)} />}
       {adding && <AddPlayer save={save} onClose={() => setAdding(false)} />}
-      {grant !== undefined && <GrantModal players={grant} defaults={d.settings} save={save} onClose={() => { setGrant(undefined); setMarked(new Set()); }} />}
+      {grant && <GrantModal players={grant} save={save} onClose={() => { setGrant(null); setMarked(new Set()); }} />}
     </section>
   );
 }

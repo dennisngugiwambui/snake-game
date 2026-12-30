@@ -112,4 +112,4 @@ textarea{font:inherit;color:inherit;width:100%;padding:10px 14px;border-radius:1
 @media(max-width:860px){.filter-menu,.filter-menu.flip{left:0;right:0}}
 
 .signin{color:var(--text);width:min(380px,calc(100vw - 32px));text-align:left;align-items:stretch}.signin h1{font-size:22px}.signin-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:rgba(34,197,139,.14);color:var(--brand-2)}
-.detail{display:block;max-width:420px;white-space:normal;overflow-wrap:anywhere;font:12px ui-monospace,Consolas,monospace;color:var(--muted)}
+.detail{display:block;max-width:460px;white-space:normal;overflow-wrap:anywhere;font-size:13px}

@@ -1,5 +1,5 @@
-# Snake Stake
-Snake game with stakes, wallet and admin screen (Next.js, MongoDB). M-Pesa (Daraja paybill or till, or KCB Buni) is set up in the admin dashboard; until a live method is on, players cannot deposit. Sandbox methods work for admins only.
+# Snake Arena
+Snake game with stakes, wallet and admin screen (Next.js, MySQL or MariaDB). M-Pesa (Daraja paybill or till, or KCB Buni) is set up in the admin dashboard; until a live method is on, players cannot deposit. Deposits go through live methods only.
 
 ## Set up on a new computer
 
@@ -10,7 +10,7 @@ Snake game with stakes, wallet and admin screen (Next.js, MongoDB). M-Pesa (Dara
 | Docker, with Compose | any recent | `docker compose version` |
 | Git | any | `git --version` |
 
-Docker must be running. On Linux, if `docker ps` says permission denied, run `sudo usermod -aG docker $USER`, then sign out and in again. No Docker? Use MongoDB Atlas instead, see [Database](#database).
+Docker must be running. On Linux, if `docker ps` says permission denied, run `sudo usermod -aG docker $USER`, then sign out and in again. No Docker? Use any MySQL or MariaDB server, see [Database](#database).
 
 ### 2. Get the code and install
     git clone https://github.com/dennisngugiwambui/snake-game.git
@@ -19,10 +19,10 @@ Docker must be running. On Linux, if `docker ps` says permission denied, run `su
 
 ### 3. Create the database
     npm run db:env      # writes random database passwords to .env.local (once)
-    npm run db:up       # starts MongoDB in Docker; the first run downloads about 1.2 GB
-    npm run db:setup    # the database script: collections, rules, indexes, default settings
+    npm run db:up       # starts MySQL in Docker
+    npm run db:setup    # the database script: tables, rules, indexes, default settings
 
-Success ends with `Database ready`. Port 27017 must be free.
+Success ends with `Database ready`. Port 3309 must be free.
 
 ### 4. Start the game
     npm run build
@@ -33,14 +33,13 @@ Open **http://localhost:3000**. While changing code, use `npm run dev` instead o
 ### 5. Create the owner account
 1. In the game, choose **Create account** and register your M-Pesa number with a 6-digit PIN.
 2. In a second terminal, in the project folder, run `node admin.mjs 07XXXXXXXX` (your number). It prints the dashboard password once.
-3. Sign in at **http://localhost:3000/admin**.
+3. Sign in at **http://localhost:3000** with that number and password. Admins land on the dashboard.
 
 For a quick look instead, `node seed.mjs` creates a test owner and a test player and saves their sign-ins to `test-accounts.txt`. Never run it on a live system.
 
 ### 6. Set up the business (in the dashboard)
 1. **Stakes and odds:** level, minimum and maximum stake, withdrawal limits and fee.
-2. **Demo access:** demo amount and number of days.
-3. **Payment methods:** add your M-Pesa paybill, till or KCB Buni keys. M-Pesa has to call your server back, so this needs a public `https://` address; it cannot confirm payments to `localhost`. Until a live method is on, players cannot deposit. Sandbox methods work for the owner only.
+2. **Payment methods:** add your M-Pesa paybill, till or KCB Buni keys. M-Pesa has to call your server back, so this needs a public `https://` address; it cannot confirm payments to `localhost`. Until a live method is on, players cannot deposit. Deposits go through live methods only; use **Test** to check a method's keys.
 
 ### Every day after that
     npm start                      # the database starts by itself with Docker
@@ -53,21 +52,29 @@ After pulling an update: `npm install && npm run db:setup && npm run build`, the
 | What you see | What to do |
 |---|---|
 | `The database is not set up` in the server output | `npm run db:setup` |
-| `ECONNREFUSED ...27017` | Start Docker, then `npm run db:up` |
-| `Authentication failed` | `.env.local` does not match the existing database. Restore the old `.env.local`, or delete the data and start over with `docker compose --env-file .env.local down -v` (**erases everything**) |
-| `port is already allocated` | Another MongoDB is using 27017. Stop it first |
+| `ECONNREFUSED ...3309` | Start Docker, then `npm run db:up` |
+| `Access denied` | `.env.local` does not match the existing database. Restore the old `.env.local`, or delete the data and start over with `docker compose --env-file .env.local down -v` (**erases everything**) |
+| `port is already allocated` | Another database is using 3309. Stop it first |
 | Sign-in does not stick when opened from a phone | A production build needs `https://` on any address other than localhost |
 | `No connection` in the game | The server is not running or the network dropped. The apple is counted once it returns |
 
 ## Demo and free stakes
-- **New players:** the owner sets the demo amount and how many days it lasts under **Demo access**.
-- **Switch it off:** turning the demo off removes it from every player and gives none to new ones.
-- **Particular players:** select them under **Players**, then give demo money or a free stake. This works even for people who already use real money.
-- **Real money:** the first deposit, owner top-up or real round closes a player's demo.
+Nobody gets either by signing up. Under **Rewards**, search for players, tick them and give one of these:
+- **Demo money:** any amount, until a date. It cannot be withdrawn. It stays until that date or until you remove it, even if the player deposits.
 - **Free stake:** a number of rounds at a set stake, until a date. The player pays nothing. Winnings above the stake go to the real balance and can be withdrawn; a lost round costs them nothing.
+
+`npm run db:setup` withdraws demo money that earlier versions handed out automatically.
 
 `npm test` checks the game, money and admin rules in a throwaway database. `node seed.mjs` makes local test accounts (never run on a live database).
 Taking real stakes requires a gambling licence.
+
+## Referrals
+Each player has an invite link under **Account**. The referrer gets a share of the friend's first confirmed deposit (10% by default, **Stakes and odds → Referral bonus**, 0 switches it off). The bonus must be staked before it can be withdrawn.
+
+## Terms, auto cash-out and auto bet
+- **Terms and conditions** are at `/terms` (`app/terms/page.js`). The text is in `lib/terms.mjs`; the business name comes from **Business** in the dashboard. `/terms/print` is the PDF (`lib/terms-pdf.mjs`); `/terms` and the agree dialog show the same layout in a scrolling viewer (`app/PdfView.js`). Fill in the registration, address and licence details in that file, and have a lawyer check it. Players accept straight after sign-up, once they have scrolled to the end; accounts made earlier or added by the owner are asked before they can play or deposit.
+- **Auto cash-out:** the player picks a multiplier and the server cashes out at the first apple that reaches it.
+- **Auto bet:** 5 to 50 rounds at the same stake. The player still steers. It stops if they leave the screen or the stake or wallet would change.
 
 ## Game rules
 1. Set the stake, then press Play. The stake is locked until the round ends, and only one round runs at a time.
@@ -85,14 +92,28 @@ The owner sets these under **Stakes and odds**.
 - **Withdrawals:** minimum and maximum per request, and a percentage fee taken from each one. The fee is fixed when the request is made and is returned if the request is rejected.
 
 ## Admin access and security
-- Create your account in the game, then run `node admin.mjs <your number>` on the server. It prints a password once. Run it again to reset a lost password.
-- Sign in at `/admin`. A game sign-in never opens the dashboard, and nothing on the website can create an owner.
+- **Two-factor sign-in (optional):** under **Security** in the dashboard, scan the QR code with Google Authenticator. Lost the phone? `node admin.mjs <number>` on the server gives a new password and turns it off.
+- Create an account with a number you will not play with, then run `node admin.mjs <your number>` on the server. It prints a password once. Run it again to reset a lost password.
+- Everyone signs in on the same page: players with their PIN go to the game, admins with their password go to the dashboard. An account is one or the other, never both, so use a separate number for the admin. Nothing on the website can create an admin.
 - Dashboard sessions end after 8 hours, or 30 minutes without activity. Five wrong passwords lock sign-in for 15 minutes.
 - Every admin action is recorded under **Activity log**.
 - In production, serve the site over https only, keep `.env.local` readable by the app alone and back up the database.
 
+## Tournaments
+- **Create** one under Tournaments in the admin dashboard: entry fee, prize money, how the prize is shared, runs per player, start and end.
+- **Invite** by copying the link (the player signs in and pays from their balance), or **Add players** to put them in free.
+- **Play:** no apple is poisoned. A player's score is the most apples eaten in one run; a tie goes to whoever reached it first.
+- **Results:** once you pay or cancel, everyone who entered is told in the app: winners are congratulated, the rest are told they did not win. Players never see who else entered or how many: only their own score and position.
+- **Pay:** after the end, check the final table, remove anyone who cheated, then press **Pay prizes**. Money goes to the winners' balances. **Cancel** returns every fee.
+- **Cheating:** the server counts apples but does not see the snake, so a script could claim them. The table shows seconds per apple; check it before paying.
+
 ## Database
 - `db/setup.mjs` is safe to run again after an update; it never removes data.
-- **MongoDB Atlas or another server:** put its connection string in `MONGODB_URI` (no `MONGODB_ADMIN_URI`), then run `npm run db:setup`. The server must be a replica set, as Atlas is, because balances are changed in transactions.
-- **Coming from the SQLite version:** `npm run db:import` copies `data/app.db` into an empty MongoDB and leaves the file as it was.
-- **Backup:** `docker exec snake-stake-mongo sh -c 'mongodump --archive -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' > backup.archive`
+- **Another server:** create an empty MySQL 8 or MariaDB 10.11 database, set `DATABASE_URL` to it and run `npm run db:setup`. Add `?socket=/path/to/mysql.sock` to connect through a socket.
+- **Backup:** `docker exec snake-stake-mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" snakestake' > backup.sql`
+
+## Hosting on cPanel
+1. Build on your computer (`npm run build`) and upload `app lib db .next passenger.cjs package.json package-lock.json next.config.mjs admin.mjs` to a folder outside `public_html`.
+2. In cPanel create a MySQL database and user, and put `DATABASE_URL` in the app folder's `.env.local`.
+3. Under **Setup Node.js App** choose Node 22, production mode and the startup file `passenger.cjs`, then install the packages.
+4. Run `node db/setup.mjs`, restart the app and force https.

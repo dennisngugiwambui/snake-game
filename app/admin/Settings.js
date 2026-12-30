@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Gift } from 'lucide-react';
 import { Button, Modal, useToast } from '../ui';
 import { api } from '../api';
-import { GrantModal } from './Players';
 import { LEVELS, levelOf, odds } from '../../lib/rules.mjs';
 
 function Field({ name, label, help, ...props }) {
@@ -52,6 +51,7 @@ export function GameRules({ d, save }) {
         <Field name="minWithdraw" label="Minimum withdrawal (KSh)" type="number" min="10" defaultValue={s.minWithdraw} required />
         <Field name="maxWithdraw" label="Maximum withdrawal (KSh)" type="number" min="10" defaultValue={s.maxWithdraw} required />
         <Field name="withdrawFee" label="Withdrawal fee (%)" type="number" min="0" max="50" defaultValue={s.withdrawFee} help="0 for no fee" required />
+        <Field name="referralRate" label="Referral bonus (%)" type="number" min="0" max="50" defaultValue={s.referralRate} help="Of a referred player's first deposit. 0 to switch off" required />
       </Panel>
       <Panel title="Fine-tune the odds" about="Editing these creates a custom level." save={save} done="Odds saved" values="odds">
         <Field name="rtp" label="Paid back to players (%)" type="number" min="30" max="97" value={rtp} onChange={(e) => setRtp(e.target.value)} help={`Your margin is ${100 - rtp}%`} required />
@@ -62,40 +62,8 @@ export function GameRules({ d, save }) {
   );
 }
 
-export function DemoAccess({ d, save }) {
-  const [grant, setGrant] = useState(false), [ask, setAsk] = useState(false);
-  const on = !!d.settings.demoOn;
-  const live = d.users.filter((u) => !u.admin && u.demoUntil > Date.now() && u.practice > 0).length;
-  const turn = (value) => save('admin/settings', { demoOn: value }, value ? 'Demo switched on for new players' : 'Demo switched off for everyone');
-  return (
-    <>
-      <section className="card settings">
-        <div><h2>Demo</h2><p className="muted">{on ? 'New players start with demo money.' : 'No demo for anyone. You can still give one to players you pick.'}</p></div>
-        <label className="switch"><input type="checkbox" role="switch" checked={on} onChange={(e) => (e.target.checked ? turn(1) : setAsk(true))} /> Offer the demo</label>
-      </section>
-      {on && (
-        <Panel title="Demo for new players" about="Applied to each new account." save={save} done="Demo defaults saved" values="defaults">
-          <Field name="demoAmount" label="Demo money (KSh)" type="number" min="1" defaultValue={d.settings.demoAmount} required />
-          <Field name="demoDays" label="Days the demo lasts" type="number" min="1" max="365" defaultValue={d.settings.demoDays || 7} required />
-        </Panel>
-      )}
-      <section className="card settings">
-        <div><h2>Current players</h2><p className="muted">{live} of {d.users.filter((u) => !u.admin).length} players have a live demo. To give a demo or free stake to particular people, select them under Players.</p></div>
-        <button className="btn primary" onClick={() => setGrant(true)}><Gift size={16} /> Give or end demo for everyone</button>
-      </section>
-      {grant && <GrantModal players={null} defaults={d.settings} save={save} onClose={() => setGrant(false)} />}
-      {ask && (
-        <Modal title="Switch off the demo" onClose={() => setAsk(false)}>
-          <p className="muted">Every player loses their demo balance now, and new players get none. Real balances and free stakes are not changed.</p>
-          <div className="row"><button className="btn lg" onClick={() => setAsk(false)}>Cancel</button><button className="btn lg danger" onClick={async () => { await turn(0); setAsk(false); }}>Switch off</button></div>
-        </Modal>
-      )}
-    </>
-  );
-}
-
 /** Change the dashboard password. Other signed-in dashboards are signed out. */
-function Password() {
+export function Password() {
   const [busy, setBusy] = useState(false), toast = useToast();
   const submit = async (e) => {
     e.preventDefault(); setBusy(true);
